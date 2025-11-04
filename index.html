@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>学校祭バザー</title>
+
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --accent:#ff7043;
+    --bg:#fffaf5;
+    --card-bg:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:#333}
+  header{background:var(--accent);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 6px rgba(0,0,0,0.12)}
+  header h1{margin:0;font-size:1.2rem}
+  nav{display:flex;gap:8px;align-items:center}
+  .nav-btn{background:#fff;color:var(--accent);border:none;padding:8px 12px;border-radius:20px;font-weight:600;cursor:pointer}
+  .nav-btn:hover{opacity:0.95}
+  main{padding:18px;max-width:1100px;margin:0 auto}
+  .hidden{display:none}
+  .container{display:flex;gap:18px;align-items:flex-start}
+  .left{flex:1}
+  .right{width:360px}
+  .store-list, .product-list{display:flex;flex-wrap:wrap;gap:12px}
+  .card{background:var(--card-bg);border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,0.06);width:160px;text-align:center;cursor:pointer;transition:transform .18s}
+  .card:hover{transform:translateY(-6px)}
+  .card img{width:120px;height:90px;object-fit:cover;border-radius:8px;margin-bottom:8px}
+  .cart{background:linear-gradient(180deg,#fff,#fff);padding:12px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.06)}
+  .cart-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:#fafafa;margin-bottom:8px}
+  .cart-item small{display:block;color:#666}
+  .main-btn{display:inline-block;background:var(--accent);color:#fff;padding:10px 16px;border-radius:24px;border:none;cursor:pointer;font-weight:700}
+  .secondary{background:#fff;color:var(--accent);border:1px solid #ffd6c7}
+  .editor-form{display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff;border-radius:10px}
+  label{font-size:0.9rem;color:#444}
+  input[type="text"], input[type="number"], select{padding:8px;border-radius:8px;border:1px solid #ddd}
+  .small{font-size:0.9rem;color:#666}
+  footer{padding:12px;text-align:center;color:#666;font-size:0.85rem}
+  .user-info{display:flex;gap:10px;align-items:center;color:#fff}
+  .user-name{font-weight:700}
+  .badge{background:rgba(255,255,255,0.18);padding:6px 10px;border-radius:20px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>学校祭バザー</h1>
+  <nav id="nav">
+    <div id="userPlaceholder" class="user-info" style="display:none">
+      <span class="badge" id="userNameDisp"></span>
+      <button class="nav-btn" onclick="showSection('customer')">購入</button>
+      <button class="nav-btn" onclick="showSection('editor')">出店</button>
+      <button class="nav-btn" onclick="handleLogout()">ログアウト</button>
+    </div>
+    <div id="loginPlaceholder">
+      <button class="nav-btn" onclick="showSection('login')">ログイン</button>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <!-- Login section (GSI button will appear here) -->
+  <section id="login" class="">
+    <h2>Google アカウントでログイン</h2>
+    <p class="small">まずログインしてください。学校アカウントでブロックされる場合、個人の Gmail でテストしてください。</p>
+    <div id="gSignIn"></div>
+  </section>
+
+  <!-- Customer -->
+  <section id="customer" class="hidden">
+    <div class="container">
+      <div class="left">
+        <h3>出店一覧</h3>
+        <div id="storeList" class="store-list"></div>
+
+        <div id="productArea" style="margin-top:18px">
+          <h3 id="productTitle">商品一覧</h3>
+          <div id="productList" class="product-list"></div>
+          <button class="main-btn secondary" onclick="renderStores()">すべての店舗に戻る</button>
+        </div>
+      </div>
+
+      <aside class="right">
+        <div class="cart" id="cartBox">
+          <h3>カート</h3>
+          <div id="cartItems"></div>
+          <div style="margin-top:8px">
+            <div class="small">合計: <strong id="totalDisplay">¥0</strong></div>
+            <div style="margin-top:8px">
+              <input id="buyerNameInput" type="text" placeholder="購入者氏名（任意）" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ddd;margin-top:8px">
+            </div>
+            <button class="main-btn" style="width:100%;margin-top:10px" onclick="checkout()">購入を確定する</button>
+          </div>
+        </div>
+        <div style="height:12px"></div>
+        <div class="small">ログインユーザー: <span id="userEmailDisp">未ログイン</span></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Editor -->
+  <section id="editor" class="hidden">
+    <div style="display:flex;gap:18px;flex-wrap:wrap">
+      <div style="flex:1;min-width:300px">
+        <div class="editor-form">
+          <label>店舗名</label>
+          <input id="storeName" type="text" placeholder="例：焼きそば屋">
+          <label>店舗アイコン（画像）</label>
+          <input id="storeIcon" type="file" accept="image/*">
+          <button class="main-btn" onclick="addStore()">店舗を追加</button>
+        </div>
+      </div>
+
+      <div style="flex:1;min-width:300px">
+        <div class="editor-form">
+          <label>商品を追加</label>
+          <select id="storeSelect"></select>
+          <input id="productName" type="text" placeholder="商品名">
+          <input id="productPrice" type="number" placeholder="価格（例：300）">
+          <input id="productImage" type="file" accept="image/*">
+          <button class="main-btn" onclick="addProduct()">商品を追加</button>
+        </div>
+      </div>
+
+      <div style="width:100%">
+        <h3>各店舗の商品（編集）</h3>
+        <div id="productEditor"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  © 学校祭バザー 2025
+</footer>
+
+<script>
+/* ---------------------------
+   CONFIG — 必ず確認してね
+   --------------------------- */
+const DATA_CLIENT_ID = "240850661440-4i80frbuotr9p6h3upqdmrsl6u6e7qam.apps.googleusercontent.com";
+const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzT9gsva3-hhG-kldYPaIr1FWZ9YYNpZOfQUyXguopV62fgsRPWnbzvjDFI0aOp_mnu/exec";
+// ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+/* State */
+let user = null; // {name,email,sub}
+let stores = JSON.parse(localStorage.getItem("stores")||"[]");
+let cart = JSON.parse(sessionStorage.getItem("cart")||"[]"); // cart per session
+
+/* UI helpers */
+function showSection(id){
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* Initialize Google Sign-in button */
+window.onload = function(){
+  google.accounts.id.initialize({
+    client_id: DATA_CLIENT_ID,
+    callback: handleGSI
+  });
+  google.accounts.id.renderButton(
+    document.getElementById('gSignIn'),
+    { theme: "outline", size: "large" }
+  );
+  // auto prompt is false - do not auto prompt
+  renderNav();
+  renderStores();
+  renderCart();
+};
+
+/* GSI callback */
+function handleGSI(response){
+  try {
+    const payload = JSON.parse(atob(response.credential.split('.')[1]));
+    user = { name: payload.name || payload.given_name || "名無し", email: payload.email, sub: payload.sub };
+    // show user
+    document.getElementById('userNameDisp').textContent = user.name;
+    document.getElementById('userEmailDisp').textContent = user.email || "（メール取得不可）";
+    document.getElementById('userPlaceholder').style.display = 'flex';
+    document.getElementById('loginPlaceholder').style.display = 'none';
+    showSection('customer');
+    renderNav();
+  } catch(e){
+    console.error("GSI decode error", e);
+    alert("ログインに失敗しました。コンソールを確認してください。");
+  }
+}
+
+function renderNav(){
+  if(user){
+    document.getElementById('nav').innerHTML = `
+      <div class="user-info">
+        <span id="userNameDisp" class="badge">${user.name||''}</span>
+        <button class="nav-btn" onclick="showSection('customer')">購入</button>
+        <button class="nav-btn" onclick="showSection('editor')">出店</button>
+        <button class="nav-btn" onclick="handleLogout()">ログアウト</button>
+      </div>
+    `;
+  } else {
+    document.getElementById('nav').innerHTML = `
+      <div id="loginPlaceholder"><button class="nav-btn" onclick="showSection('login')">ログイン</button></div>
+    `;
+  }
+}
+
+/* logout (clear user and GSI token prompt) */
+function handleLogout(){
+  user = null;
+  google.accounts.id.disableAutoSelect();
+  renderNav();
+  document.getElementById('userEmailDisp').textContent = '未ログイン';
+  showSection('login');
+}
+
+/* Stores & Products */
+function renderStores(){
+  const list = document.getElementById('storeList');
+  list.innerHTML = "";
+  if(stores.length===0){
+    list.innerHTML = '<div class="small">まだ店舗が登録されていません。出店ページで追加できます。</div>';
+  }
+  stores.forEach((s,idx)=>{
+    const el = document.createElement('div');
+    el.className='card store-card';
+    el.innerHTML = `<img src="${s.icon}" alt="${s.name}"><div><strong>${s.name}</strong></div>`;
+    el.onclick = ()=>openStore(idx);
+    list.appendChild(el);
+  });
+
+  // editor select
+  const sel = document.getElementById('storeSelect');
+  sel.innerHTML = '';
+  stores.forEach((s,i)=>{
+    const op = document.createElement('option'); op.value = i; op.textContent = s.name;
+    sel.appendChild(op);
+  });
+  renderEditor();
+}
+
+function openStore(idx){
+  const s = stores[idx];
+  document.getElementById('productTitle').textContent = `${s.name} の商品`;
+  const pl = document.getElementById('productList'); pl.innerHTML = '';
+  if(!s.products || s.products.length===0){ pl.innerHTML = '<div class="small">商品がありません</div>'; return; }
+  s.products.forEach(p=>{
+    const el = document.createElement('div');
+    el.className='card product-card';
+    el.innerHTML = `<img src="${p.image}" alt="${p.name}"><div><strong>${p.name}</strong></div><div class="small">¥${p.price}</div>`;
+    el.onclick = ()=>confirmAddToCart(p, s.name);
+    pl.appendChild(el);
+  });
+}
+
+/* Editor */
+function addStore(){
+  const name = document.getElementById('storeName').value.trim();
+  const file = document.getElementById('storeIcon').files[0];
+  if(!name || !file){ alert("店舗名とアイコンを入力してください"); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    stores.push({ name, icon: e.target.result, products: [] });
+    saveStores(); renderStores();
+    document.getElementById('storeName').value = '';
+    document.getElementById('storeIcon').value = '';
+    alert("店舗を追加しました");
+  };
+  reader.readAsDataURL(file);
+}
+
+function addProduct(){
+  const idx = Number(document.getElementById('storeSelect').value);
+  const name = document.getElementById('productName').value.trim();
+  const price = Number(document.getElementById('productPrice').value);
+  const file = document.getElementById('productImage').files[0];
+  if(!Number.isFinite(idx) || !name || !price || !file){ alert("全て入力してください"); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    stores[idx].products.push({ name, price, image: e.target.result });
+    saveStores(); renderEditor(); document.getElementById('productName').value=''; document.getElementById('productPrice').value=''; document.getElementById('productImage').value='';
+    alert("商品を追加しました");
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderEditor(){
+  const ed = document.getElementById('productEditor');
+  ed.innerHTML = '';
+  stores.forEach((s,i)=>{
+    const div = document.createElement('div');
+    div.style.marginBottom='12px';
+    div.innerHTML = `<h4>${s.name}</h4>`;
+    if(!s.products || s.products.length===0){ div.innerHTML += '<div class="small">商品なし</div>'; }
+    s.products && s.products.forEach((p,j)=>{
+      const pdiv = document.createElement('div');
+      pdiv.style.display='flex'; pdiv.style.justifyContent='space-between'; pdiv.style.alignItems='center'; pdiv.style.marginBottom='6px';
+      pdiv.innerHTML = `<div><strong>${p.name}</strong> <span class="small">¥${p.price}</span></div>
+                        <div>
+                          <button class="nav-btn" onclick="editProduct(${i},${j})">編集</button>
+                          <button class="nav-btn" onclick="deleteProduct(${i},${j})">削除</button>
+                        </div>`;
+      div.appendChild(pdiv);
+    });
+    ed.appendChild(div);
+  });
+}
+
+function editProduct(si, pi){
+  const p = stores[si].products[pi];
+  const newName = prompt("商品名を編集", p.name);
+  if(!newName) return;
+  const newPrice = prompt("価格を編集", p.price);
+  if(newPrice === null) return;
+  stores[si].products[pi].name = newName;
+  stores[si].products[pi].price = Number(newPrice);
+  saveStores(); renderEditor();
+}
+function deleteProduct(si,pi){
+  if(!confirm("削除しますか？")) return;
+  stores[si].products.splice(pi,1);
+  saveStores(); renderEditor();
+}
+
+/* Cart */
+function confirmAddToCart(product, storeName){
+  if(!user){ alert("まずログインしてください"); showSection('login'); return; }
+  if(!confirm(`${product.name} をカートに追加しますか？`)) return;
+  const existing = cart.find(c=>c.name===product.name && c.store===storeName);
+  if(existing) existing.quantity++;
+  else cart.push({ name:product.name, price:Number(product.price), quantity:1, store:storeName });
+  saveCart(); renderCart();
+}
+
+function renderCart(){
+  const box = document.getElementById('cartItems'); box.innerHTML = '';
+  let total = 0;
+  cart.forEach((it,idx)=>{
+    const row = document.createElement('div'); row.className='cart-item';
+    row.innerHTML = `<div>
+                       <strong>${it.name}</strong><br><small>${it.store}</small>
+                     </div>
+                     <div>
+                       <input type="number" value="${it.quantity}" min="1" style="width:62px;padding:6px;border-radius:6px;border:1px solid #ddd" onchange="changeQty(${idx},this.value)">
+                       <div class="small">¥${it.price}</div>
+                       <div style="text-align:right"><button class="nav-btn" onclick="removeFromCart(${idx})">削除</button></div>
+                     </div>`;
+    box.appendChild(row);
+    total += it.price * it.quantity;
+  });
+  document.getElementById('totalDisplay').textContent = `¥${total}`;
+}
+
+function changeQty(i,val){ cart[i].quantity = Number(val)||1; saveCart(); renderCart(); }
+function removeFromCart(i){ cart.splice(i,1); saveCart(); renderCart(); }
+
+function saveStores(){ localStorage.setItem('stores', JSON.stringify(stores)); }
+function saveCart(){ sessionStorage.setItem('cart', JSON.stringify(cart)); }
+
+/* Checkout: send id_token to Apps Script; Apps Script will validate token (recommended) */
+async function checkout(){
+  if(!user){ alert("ログインしてください"); showSection('login'); return; }
+  if(cart.length===0){ alert("カートが空です"); return; }
+  const buyerName = document.getElementById('buyerNameInput').value.trim() || user.name || '';
+  const total = cart.reduce((s,it)=>s + it.price * it.quantity, 0);
+  // Get id_token using google.accounts.id.prompt? We need the current credential JWT.
+  // Simpler: ask user to sign-in again to get fresh credential (GSI automatic selection disabled)
+  // We'll call google.accounts.id.initialize once and then use google.accounts.id.prompt to get credential
+  // But GSI doesn't expose a direct "get token" synchronous method; better approach: request one-time credential via 'disableAutoSelect' then prompt.
+  // The simplest robust approach: create a hidden <div id="g_id_onload" data-auto_prompt="false"> and rely on initial callback to populate user; we already have user but not id_token.
+  // Workaround: ask server to trust email+buyerID from client; but safer: ask user to re-authenticate to get id_token.
+  // We'll prompt for one-time credential now to obtain id_token.
+  let idToken = await requestOneTimeIdToken();
+  if(!idToken){ alert("ログイントークン取得に失敗しました"); return; }
+
+  const payload = {
+    idToken: idToken,
+    buyerID_client: user.sub,
+    buyerEmail_client: user.email,
+    buyerName_input: buyerName,
+    cart: cart,
+    total: total
+  };
+
+  try {
+    const res = await fetch(WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if(!res.ok) {
+      const t = await res.text();
+      console.error("Server error:", t);
+      alert("送信に失敗しました（サーバ応答エラー）。コンソールを確認してください。");
+      return;
+    }
+    const j = await res.json().catch(()=>({status:"ok"}));
+    alert("購入完了！ 合計: ¥" + total);
+    cart = []; saveCart(); renderCart();
+  } catch(err){
+    console.error("Network error", err);
+    alert("通信エラーが発生しました。コンソールを確認してください。");
+  }
+}
+
+/* request a one-time id_token from GSI (popup-less) */
+function requestOneTimeIdToken(){
+  return new Promise((resolve) => {
+    // create temporary credential callback
+    const callback = (resp) => {
+      try {
+        if(resp && resp.credential) resolve(resp.credential);
+        else resolve(null);
+      } catch(e){ resolve(null); }
+    };
+    // create a temporary button and prompt
+    const div = document.createElement('div');
+    div.style.display = 'none';
+    document.body.appendChild(div);
+    google.accounts.id.initialize({
+      client_id: DATA_CLIENT_ID,
+      callback
+    });
+    google.accounts.id.prompt(); // this triggers account chooser / autoselect if available
+    // fallback: resolve null after 8s if nothing
+    setTimeout(()=>{ resolve(null); }, 8000);
+  });
+}
+
+/* utility: initial render */
+renderStores();
+renderCart();
+</script>
+</body>
+</html>
